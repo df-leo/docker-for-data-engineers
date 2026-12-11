@@ -1,15 +1,15 @@
-# A Postgres container loaded with Pagila, plus the pipeline container.
+# A local Postgres container loaded with Pagila, plus the pipeline container.
+# This is a throwaway dev database: the pipeline uses it here instead of the shared sandbox.
 # Start everything:          docker compose up --build -d
 # Reset the database:        docker compose down -v   then   docker compose up --build -d
-# The ${...} values are read from your .env file.
 
 services:
   db:
     image: postgres:16
     environment:
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: pagila   # demo password for a local, throwaway database only
+      POSTGRES_DB: pagila
     volumes:
       - ./db/init:/docker-entrypoint-initdb.d:ro   # Pagila loads from here, the first time only
       - pgdata:/var/lib/postgresql/data           # the database's files live in a named volume
@@ -20,10 +20,13 @@ services:
       timeout: 5s
       retries: 30
 
-
   pipeline:
     build: .
-    env_file: .env
+    env_file: .env             # REPORT_MONTH and any other settings from .env...
+    environment:               # ...but these win, pointing the pipeline at the local db
+      DB_HOST: db
+      DB_USER: postgres
+      DB_PASSWORD: pagila
     depends_on:
       db:
         condition: service_healthy
